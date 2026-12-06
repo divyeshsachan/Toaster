@@ -167,52 +167,71 @@ open class ToastView: UIView {
 
   override open func layoutSubviews() {
     super.layoutSubviews()
-    let containerSize = ToastWindow.shared.frame.size
+
+    // Get the actual container where ToastView is displayed.
+    let containerView: UIView = self.superview ?? ToastWindow.shared
+
+    let containerSize = containerView.bounds.size
+
+    let width = containerSize.width
+    let height = containerSize.height
+
+    // Determine orientation from actual layout dimensions.
+    // No deprecated UIApplication orientation API required.
+    let isPortrait = height >= width
+
+    // Maximum available text width.
+    let maxTextWidth = max(1, width * maxWidthRatio - self.textInsets.left - self.textInsets.right)
+
+    // Configure multiline text.
+    self.textLabel.numberOfLines = 0
+    self.textLabel.lineBreakMode = .byWordWrapping
+    self.textLabel.preferredMaxLayoutWidth = maxTextWidth
+
+    // Measure text within the available width.
     let constraintSize = CGSize(
-      width: containerSize.width * maxWidthRatio - self.textInsets.left - self.textInsets.right,
+      width: maxTextWidth,
       height: CGFloat.greatestFiniteMagnitude
     )
+
     let textLabelSize = self.textLabel.sizeThatFits(constraintSize)
+
+    // Keep short messages naturally sized.
+    // Long messages will wrap within maxTextWidth.
+    let finalTextWidth = min(textLabelSize.width, maxTextWidth)
+
+    // Label frame.
     self.textLabel.frame = CGRect(
       x: self.textInsets.left,
       y: self.textInsets.top,
-      width: textLabelSize.width,
+      width: finalTextWidth,
       height: textLabelSize.height
     )
+
+    // Background frame.
     self.backgroundView.frame = CGRect(
       x: 0,
       y: 0,
-      width: self.textLabel.frame.size.width + self.textInsets.left + self.textInsets.right,
-      height: self.textLabel.frame.size.height + self.textInsets.top + self.textInsets.bottom
+      width: finalTextWidth + self.textInsets.left + self.textInsets.right,
+      height: textLabelSize.height + self.textInsets.top + self.textInsets.bottom
     )
 
-    var x: CGFloat
-    var y: CGFloat
-    var width: CGFloat
-    var height: CGFloat
-
-    let orientation = UIApplication.shared.statusBarOrientation
-    if orientation.isPortrait || !ToastWindow.shared.shouldRotateManually {
-      width = containerSize.width
-      height = containerSize.height
-      y = self.bottomOffsetPortrait
-    } else {
-      width = containerSize.height
-      height = containerSize.width
-      y = self.bottomOffsetLandscape
-    }
+    // Bottom offset.
+    var bottomOffset = isPortrait ? bottomOffsetPortrait : bottomOffsetLandscape
     if #available(iOS 11.0, *), useSafeAreaForBottomOffset {
-      y += ToastWindow.shared.safeAreaInsets.bottom
+      bottomOffset += containerView.safeAreaInsets.bottom
     }
 
-    let backgroundViewSize = self.backgroundView.frame.size
-    x = (width - backgroundViewSize.width) * 0.5
-    y = height - (backgroundViewSize.height + y)
+    // Position toast inside its actual container.
+    let backgroundSize = self.backgroundView.frame.size
+    let x = (width - backgroundSize.width) * 0.5
+    let y = height - (backgroundSize.height + bottomOffset)
+
     self.frame = CGRect(
       x: x,
       y: y,
-      width: backgroundViewSize.width,
-      height: backgroundViewSize.height
+      width: backgroundSize.width,
+      height: backgroundSize.height
     )
   }
 
